@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kuali &amp; Kuah — POS, KDS, Inventory &amp; Analytics</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#fffbeb',
+              100: '#fef3c7',
+              200: '#fde68a',
+              500: '#f59e0b',
+              600: '#d97706',
+              700: '#b45309',
+              800: '#92400e',
+              900: '#78350f',
+            },
+            terracotta: {
+              500: '#e05a2b',
+              600: '#c84619',
+              700: '#a33510',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans antialiased selection:bg-amber-200 selection:text-amber-900">
+
+  <!-- Toast Notification Container (Replaces native alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Confirmation Modal Container -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 transform transition-all">
+      <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Confirm Action</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mt-2">Are you sure you want to proceed?</p>
+      <div class="mt-6 flex justify-end gap-3">
+        <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Cancel</button>
+        <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-terracotta-600 hover:bg-terracotta-700 transition shadow-sm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit YTF Item Modal -->
+  <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+        <h3 id="item-modal-title" class="text-lg font-bold text-slate-900">Add New Yong Tau Foo Item</h3>
+        <button onclick="closeItemModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">✕</button>
+      </div>
+      <form id="item-form" onsubmit="handleSaveItem(event)" class="mt-4 space-y-4">
+        <input type="hidden" id="item-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div class="sm:col-span-1">
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Icon / Emoji</label>
+            <input type="text" id="item-emoji" required maxlength="4" placeholder="🥟" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-center text-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Item Name</label>
+            <input type="text" id="item-name" required placeholder="e.g. Tauhu Pok" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Category</label>
+          <select id="item-category" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="Tofu & Soy">Tofu & Soy</option>
+            <option value="Fish Balls & Cakes">Fish Balls & Cakes</option>
+            <option value="Rolls & Seafood">Rolls & Seafood</option>
+            <option value="Greens, Noodles & Sides">Greens, Noodles & Sides</option>
+            <option value="Combo & Set Menu">Combo & Set Menu</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Unit Cost (RM)</label>
+            <input type="number" id="item-cost" required step="0.05" min="0.05" placeholder="0.80" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Sell Price (RM)</label>
+            <input type="number" id="item-price" required step="0.05" min="0.10" placeholder="1.80" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Stock Qty</label>
+            <input type="number" id="item-stock" required step="1" min="0" placeholder="50" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 flex justify-end gap-3">
+          <button type="button" onclick="closeItemModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 transition shadow-sm">Save Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Receipt Details Modal (Analytics) -->
+  <div id="receipt-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-center justify-between pb-3 border-b border-dashed border-slate-300">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Order Receipt</span>
+          <h3 id="receipt-order-id" class="text-xl font-extrabold text-slate-900">#YTF-101</h3>
+        </div>
+        <button onclick="closeReceiptModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">✕</button>
+      </div>
+      <div id="receipt-body" class="mt-4 text-sm space-y-3"></div>
+      <div class="mt-6 pt-3 border-t border-slate-100 flex justify-end">
+        <button onclick="closeReceiptModal()" class="w-full py-2.5 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">Close Receipt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 bg-slate-900 text-white shadow-lg border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between py-3 gap-3">
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-terracotta-600 flex items-center justify-center text-xl shadow-md">
+            🍲
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight flex items-center gap-2">
+              Kuali &amp; Kuah
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Live</span>
+            </h1>
+            <p class="text-xs text-slate-400">Yong Tau Foo Ordering &amp; Inventory System</p>
+          </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1 sm:pb-0" aria-label="Main Navigation">
+          <button onclick="switchTab('pos')" id="nav-pos" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap bg-amber-600 text-white shadow-sm">
+            <span>🥢</span>
+            <span>Counter / Order</span>
+          </button>
+
+          <button onclick="switchTab('kds')" id="nav-kds" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap text-slate-300 hover:bg-slate-800 hover:text-white">
+            <span>👨‍🍳</span>
+            <span>Kitchen Queue (KDS)</span>
+            <span id="kds-badge" class="px-2 py-0.5 text-xs font-extrabold rounded-full bg-terracotta-500 text-white">0</span>
+          </button>
+
+          <button onclick="switchTab('inventory')" id="nav-inventory" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap text-slate-300 hover:bg-slate-800 hover:text-white">
+            <span>📦</span>
+            <span>Store Inventory</span>
+            <span id="low-stock-badge" class="hidden px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-500 text-white">!</span>
+          </button>
+
+          <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap text-slate-300 hover:bg-slate-800 hover:text-white">
+            <span>📊</span>
+            <span>Sales & Analytics</span>
+          </button>
+        </nav>
+
+        <!-- Reset Demo Action -->
+        <div class="hidden xl:flex items-center">
+          <button onclick="promptResetDemo()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
+            ↻ Reset Demo Data
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- =================================================================== -->
+    <!-- VIEW 1: CUSTOMER / COUNTER ORDERING (BUILD-YOUR-BOWL POS)           -->
+    <!-- =================================================================== -->
+    <section id="view-pos" class="view-section">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Left Column: Build-Your-Bowl Builder (8 cols on lg) -->
+        <div class="lg:col-span-8 space-y-6">
+          
+          <!-- Step 1: Select Soup / Sauce Base -->
+          <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/80">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-full bg-amber-100 text-amber-800 font-extrabold text-xs flex items-center justify-center">1</span>
+                <h2 class="text-base font-bold text-slate-900">Choose Soup / Base</h2>
+              </div>
+              <span class="text-xs font-medium text-slate-500">Required</span>
+            </div>
+            <div id="base-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+
+          <!-- Step 2: Select Noodles / Carb -->
+          <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/80">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-full bg-amber-100 text-amber-800 font-extrabold text-xs flex items-center justify-center">2</span>
+                <h2 class="text-base font-bold text-slate-900">Choose Noodles / Carb</h2>
+              </div>
+              <span class="text-xs font-medium text-slate-500">Included or optional</span>
+            </div>
+            <div id="noodle-options" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+
+          <!-- Step 3: Pick Yong Tau Foo Pieces -->
+          <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/80">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-full bg-amber-100 text-amber-800 font-extrabold text-xs flex items-center justify-center">3</span>
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">Pick Yong Tau Foo Pieces</h2>
+                  <p class="text-xs text-slate-500">Tap + to add pieces into the bowl. Stock updates live.</p>
+                </div>
+              </div>
+
+              <!-- Search input for quick counter lookup -->
+              <div class="relative w-full sm:w-56">
+                <input type="text" id="pos-search" oninput="renderPosItems()" placeholder="Search piece..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                <span class="absolute left-3 top-2.5 text-slate-400 text-sm">🔍</span>
+              </div>
+            </div>
+
+            <!-- Price Tier Filter Pills -->
+            <div id="pos-price-tabs" class="flex items-center gap-2 overflow-x-auto pb-3 mb-4 border-b border-slate-100">
+              <!-- Populated via JS -->
+            </div>
+
+            <!-- Items Grid -->
+            <div id="pos-items-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+
+          <!-- Step 4: Combo & Set Menu -->
+          <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/80">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-full bg-terracotta-500/15 text-terracotta-700 font-extrabold text-xs flex items-center justify-center">4</span>
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">Combo & Set Menu</h2>
+                  <p class="text-xs text-slate-500">Ready sets for Sotong Kangkung, Tauhu Bakar, YTF Sets, Dumplings & Dimsum.</p>
+                </div>
+              </div>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 self-start sm:self-auto">11 Sets Available</span>
+            </div>
+
+            <!-- Sets Grid -->
+            <div id="pos-sets-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Bowl Cart / Order Summary Tray (4 cols on lg) -->
+        <div class="lg:col-span-4 lg:sticky lg:top-20">
+          <div class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+            <!-- Tray Header -->
+            <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-base flex items-center gap-2">
+                  <span>🥣</span> Current Bowl Order
+                </h3>
+                <p id="cart-next-id" class="text-xs text-slate-400 mt-0.5">Next Ticket: #YTF-109</p>
+              </div>
+              <button onclick="clearCart()" class="text-xs font-semibold text-slate-300 hover:text-rose-400 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-800/80 transition">
+                Clear Bowl
+              </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+              <!-- Order Type Toggle (Dine-In vs Takeaway / Bungkus) -->
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Dining Option</label>
+                <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+                  <button type="button" id="btn-dine-in" onclick="setOrderType('Dine-In')" class="py-2 px-3 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs">
+                    🍽️ Dine-In
+                  </button>
+                  <button type="button" id="btn-bungkus" onclick="setOrderType('Takeaway (Bungkus)')" class="py-2 px-3 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+                    🛍️ Bungkus
+                  </button>
+                </div>
+
+                <!-- Table Number Selector (Visible when Dine-In) -->
+                <div id="table-selector-box" class="mt-3 flex items-center justify-between bg-amber-50/80 border border-amber-200/80 rounded-xl px-3.5 py-2.5">
+                  <span class="text-xs font-bold text-amber-900">Table Number:</span>
+                  <select id="table-number" class="bg-white border border-amber-300 rounded-lg px-3 py-1 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <option value="Table 1">Table 1</option>
+                    <option value="Table 2">Table 2</option>
+                    <option value="Table 3">Table 3</option>
+                    <option value="Table 4">Table 4</option>
+                    <option value="Table 5">Table 5</option>
+                    <option value="Table 6">Table 6</option>
+                    <option value="Table 7">Table 7</option>
+                    <option value="Table 8">Table 8</option>
+                    <option value="Table 9">Table 9</option>
+                    <option value="Table 10">Table 10</option>
+                    <option value="Table 11">Table 11</option>
+                    <option value="Table 12">Table 12</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Selected Base & Noodle Summary Pill -->
+              <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70 space-y-1.5 text-xs">
+                <div class="flex justify-between items-center">
+                  <span class="text-slate-500 font-medium">Soup / Base:</span>
+                  <span id="summary-base" class="font-bold text-slate-800">Sup</span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span class="text-slate-500 font-medium">Noodle / Carb:</span>
+                  <span id="summary-noodle" class="font-bold text-slate-800">No Noodles</span>
+                </div>
+              </div>
+
+              <!-- Selected YTF Pieces & Sets List -->
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Selected Pieces & Sets</span>
+                  <span id="cart-piece-count" class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">0 items</span>
+                </div>
+                <div id="cart-items-list" class="max-h-60 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl px-3">
+                  <!-- Populated via JS -->
+                </div>
+              </div>
+
+              <!-- Special Kitchen Notes -->
+              <div>
+                <label for="order-notes" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Kitchen / Sauce Notes</label>
+                <input type="text" id="order-notes" placeholder="e.g. Extra Sos Hitam, no chili, separate soup..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              </div>
+
+              <!-- Payment Method Toggle -->
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Payment Method</label>
+                <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+                  <button type="button" id="btn-pay-cash" onclick="setPaymentMethod('Cash')" class="py-1.5 px-3 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs">
+                    💵 Cash
+                  </button>
+                  <button type="button" id="btn-pay-qr" onclick="setPaymentMethod('QR Pay')" class="py-1.5 px-3 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+                    📱 QR Pay
+                  </button>
+                </div>
+              </div>
+
+              <!-- Pricing Breakdown -->
+              <div class="pt-3 border-t border-slate-200 space-y-1.5 text-sm">
+                <div class="flex justify-between text-slate-600 text-xs">
+                  <span>Base & Noodles</span>
+                  <span id="cart-base-price">RM 0.00</span>
+                </div>
+                <div class="flex justify-between text-slate-600 text-xs">
+                  <span>Pieces & Sets (<span id="cart-pieces-subcount">0</span> items)</span>
+                  <span id="cart-pieces-price">RM 0.00</span>
+                </div>
+                <div class="flex justify-between items-baseline pt-2 border-t border-dashed border-slate-200">
+                  <span class="font-bold text-slate-900">Grand Total</span>
+                  <span id="cart-total-price" class="text-2xl font-extrabold text-terracotta-600">RM 0.00</span>
+                </div>
+              </div>
+
+              <!-- Submit Order CTA -->
+              <button onclick="placeOrder()" id="place-order-btn" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-600 to-terracotta-600 hover:from-amber-700 hover:to-terracotta-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition transform active:scale-[0.99] flex items-center justify-center gap-2">
+                <span>✅ Place Order & Deduct Stock</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 2: KITCHEN DISPLAY SYSTEM (KDS)                                -->
+    <!-- =================================================================== -->
+    <section id="view-kds" class="view-section hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+            <span>👨‍🍳</span> Kitchen Display System (KDS)
+          </h2>
+          <p class="text-sm text-slate-500">Live preparation queue. Blanch pieces, prepare broth/sauce, and mark tickets ready.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="setKdsFilter('active')" id="kds-tab-active" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white transition">
+            Active Queue (<span id="kds-active-count">0</span>)
+          </button>
+          <button onclick="setKdsFilter('completed')" id="kds-tab-completed" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            Completed Today (<span id="kds-completed-count">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- KDS Tickets Grid -->
+      <div id="kds-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Populated via JS -->
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3: STORE INVENTORY MANAGEMENT                                  -->
+    <!-- =================================================================== -->
+    <section id="view-inventory" class="view-section hidden space-y-6">
+      
+      <!-- Inventory KPI Summary Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Total YTF SKUs</p>
+          <p id="inv-kpi-skus" class="text-2xl font-extrabold text-slate-900 mt-1">17</p>
+          <p class="text-xs text-slate-400 mt-1">Active menu pieces</p>
+        </div>
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Total Pieces in Stock</p>
+          <p id="inv-kpi-pieces" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+          <p class="text-xs text-slate-400 mt-1">Ready for blanching</p>
+        </div>
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Low / Out of Stock</p>
+          <p id="inv-kpi-low" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
+          <p class="text-xs text-slate-400 mt-1">Items ≤ 15 pieces left</p>
+        </div>
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Total Stock Retail Value</p>
+          <p id="inv-kpi-value" class="text-2xl font-extrabold text-emerald-600 mt-1">RM 0.00</p>
+          <p class="text-xs text-slate-400 mt-1">Total selling value in store</p>
+        </div>
+      </div>
+
+      <!-- Inventory Controls & Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Piece-by-Piece Store Inventory</h2>
+            <p class="text-xs text-slate-500">Monitor stock counts, profit margins, and restock fresh batches.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <input type="text" id="inv-search" oninput="renderInventory()" placeholder="Filter item name..." class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <select id="inv-price-filter" onchange="renderInventory()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <option value="All">All Menu & Sets</option>
+              <option value="Sets">Combo & Set Menu Only</option>
+              <option value="0.80">RM 0.80 Items</option>
+              <option value="1.00">RM 1.00 Items</option>
+              <option value="1.50">RM 1.50 Items</option>
+            </select>
+            <button onclick="openAddItemModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold shadow-xs transition flex items-center gap-1.5">
+              <span>+ Add New Item</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3.5 px-4">YTF Item</th>
+                <th class="py-3.5 px-4">Category</th>
+                <th class="py-3.5 px-4 text-right">Unit Cost</th>
+                <th class="py-3.5 px-4 text-right">Sell Price</th>
+                <th class="py-3.5 px-4 text-right">Unit Profit</th>
+                <th class="py-3.5 px-4 text-center">Current Stock</th>
+                <th class="py-3.5 px-4 text-center">Status</th>
+                <th class="py-3.5 px-4 text-right">Quick Restock & Edit</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-table-body" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 4: SALES & PROFIT ANALYTICS                                    -->
+    <!-- =================================================================== -->
+    <section id="view-analytics" class="view-section hidden space-y-6">
+      
+      <!-- Top Financial & Operational KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <span class="text-xs font-bold uppercase text-slate-400">Today's Revenue</span>
+          <p id="ana-revenue" class="text-2xl font-extrabold text-slate-900 mt-1">RM 0.00</p>
+          <span class="inline-block mt-1.5 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">Gross Sales</span>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <span class="text-xs font-bold uppercase text-slate-400">Ingredient Cost (COGS)</span>
+          <p id="ana-cogs" class="text-2xl font-extrabold text-slate-700 mt-1">RM 0.00</p>
+          <span class="inline-block mt-1.5 text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">Direct Piece Cost</span>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <span class="text-xs font-bold uppercase text-slate-400">Net Gross Profit</span>
+          <p id="ana-profit" class="text-2xl font-extrabold text-emerald-600 mt-1">RM 0.00</p>
+          <span id="ana-margin-pct" class="inline-block mt-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">0% Margin</span>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <span class="text-xs font-bold uppercase text-slate-400">Bowls Sold Today</span>
+          <p id="ana-bowls" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+          <span id="ana-avg-bowl" class="inline-block mt-1.5 text-xs font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md">Avg RM 0.00 / bowl</span>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <span class="text-xs font-bold uppercase text-slate-400">Total Pieces Sold</span>
+          <p id="ana-pieces-sold" class="text-2xl font-extrabold text-terracotta-600 mt-1">0</p>
+          <span id="ana-avg-pieces" class="inline-block mt-1.5 text-xs font-semibold text-orange-800 bg-orange-50 px-2 py-0.5 rounded-md">Avg 0.0 pcs / bowl</span>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Top 8 Best-Selling Yong Tau Foo Pieces (7 cols) -->
+        <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Top Selling Yong Tau Foo Pieces</h3>
+              <p class="text-xs text-slate-500">Ranked by total pieces ordered today</p>
+            </div>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">Live Ranking</span>
+          </div>
+          <div id="chart-top-items" class="space-y-3.5">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+        <!-- Soup / Sauce & Dining Mode Breakdown (5 cols) -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+            <h3 class="text-base font-extrabold text-slate-900 mb-1">Sup vs. Sos Hitam Popularity</h3>
+            <p class="text-xs text-slate-500 mb-4">Distribution across bowl bases</p>
+            <div id="chart-bases" class="space-y-3">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+            <h3 class="text-base font-extrabold text-slate-900 mb-1">Dine-In vs Takeaway (Bungkus)</h3>
+            <p class="text-xs text-slate-500 mb-4">Order channel split</p>
+            <div id="chart-channels" class="space-y-3">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Sales Ledger -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Recent Sales Ledger</h3>
+            <p class="text-xs text-slate-500">Click any order to view full itemized receipt and profit breakdown</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="promptClearOrders()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
+              🗑️ Clear All Orders
+            </button>
+            <button onclick="promptResetDemo()" class="xl:hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+              ↻ Reset Demo
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">Order #</th>
+                <th class="py-3 px-4">Time</th>
+                <th class="py-3 px-4">Type / Table</th>
+                <th class="py-3 px-4">Base & Noodles</th>
+                <th class="py-3 px-4 text-center">Pieces</th>
+                <th class="py-3 px-4 text-right">Revenue</th>
+                <th class="py-3 px-4 text-right">Net Profit</th>
+                <th class="py-3 px-4 text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody id="sales-ledger-body" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Application State & Logic -->
+  <script>
+    // =========================================================================
+    // 1. DEFAULT MASTER DATA (YONG TAU FOO ITEMS, BASES, NOODLES & SEED ORDERS)
+    // =========================================================================
+    const STORAGE_KEY = 'ytf_pos_system_v4';
+
+    const SOUP_BASES = [
+      { id: 'base-sup', name: 'Sup', desc: 'Clear Broth Soup', price: 0.00, cost: 0.35, emoji: '🥣' },
+      { id: 'base-soshitam', name: 'Sos Hitam', desc: 'Sweet Black Sauce', price: 0.00, cost: 0.40, emoji: '🍯' }
+    ];
+
+    const NOODLE_OPTIONS = [
+      { id: 'ndl-none', name: 'No Noodles', price: 0.00, cost: 0.00 },
+      { id: 'ndl-mee', name: 'Mee Kuning', price: 1.50, cost: 0.45 },
+      { id: 'ndl-bihun', name: 'Bihun', price: 1.50, cost: 0.45 },
+      { id: 'ndl-kueyteow', name: 'Kuey Teow', price: 1.50, cost: 0.45 },
+      { id: 'ndl-maggi', name: 'Maggi', price: 2.00, cost: 0.70 },
+      { id: 'ndl-nasi', name: 'Nasi Putih', price: 1.50, cost: 0.40 }
+    ];
+
+    const INITIAL_ITEMS = [
+      { id: 'ytf-1', name: 'Tauhu Pok', category: 'Tofu & Soy', price: 0.80, cost: 0.35, stock: 60, emoji: '🟧' },
+      { id: 'ytf-2', name: 'Bergedil Ikan', category: 'Fish Balls & Cakes', price: 0.80, cost: 0.38, stock: 45, emoji: '🥔' },
+      { id: 'ytf-3', name: 'Fried Fish Ball', category: 'Fish Balls & Cakes', price: 0.80, cost: 0.32, stock: 70, emoji: '🟠' },
+      { id: 'ytf-4', name: 'Crab Filamen Stick', category: 'Rolls & Seafood', price: 0.80, cost: 0.35, stock: 55, emoji: '🦀' },
+      { id: 'ytf-5', name: 'Gegelung Salmon', category: 'Rolls & Seafood', price: 0.80, cost: 0.36, stock: 45, emoji: '🍥' },
+      { id: 'ytf-6', name: 'Fish Ball', category: 'Fish Balls & Cakes', price: 0.80, cost: 0.30, stock: 80, emoji: '⚪' },
+      { id: 'ytf-7', name: 'Fried Bean Curd', category: 'Tofu & Soy', price: 1.00, cost: 0.42, stock: 50, emoji: '🥠' },
+      { id: 'ytf-8', name: 'Fish Cake', category: 'Fish Balls & Cakes', price: 1.00, cost: 0.42, stock: 55, emoji: '🥮' },
+      { id: 'ytf-9', name: 'Fish Cake Cheese', category: 'Fish Balls & Cakes', price: 1.00, cost: 0.45, stock: 45, emoji: '🧀' },
+      { id: 'ytf-10', name: 'Sosej', category: 'Rolls & Seafood', price: 1.00, cost: 0.40, stock: 60, emoji: '🌭' },
+      { id: 'ytf-11', name: 'Telur Puyuh', category: 'Greens, Noodles & Sides', price: 1.00, cost: 0.44, stock: 50, emoji: '🥚' },
+      { id: 'ytf-12', name: 'Gegelung Sotong', category: 'Rolls & Seafood', price: 1.00, cost: 0.45, stock: 35, emoji: '🦑' },
+      { id: 'ytf-13', name: 'Vegie Fish Roll', category: 'Rolls & Seafood', price: 1.00, cost: 0.45, stock: 35, emoji: '🫔' },
+      { id: 'ytf-14', name: 'Vegie Fish Cake', category: 'Fish Balls & Cakes', price: 1.00, cost: 0.44, stock: 40, emoji: '🥦' },
+      { id: 'ytf-15', name: 'Fish & Soy', category: 'Tofu & Soy', price: 1.50, cost: 0.68, stock: 38, emoji: '🍢' },
+      { id: 'ytf-16', name: 'Chee Cheong Fun', category: 'Greens, Noodles & Sides', price: 1.50, cost: 0.65, stock: 40, emoji: '🍜' },
+      { id: 'ytf-17', name: 'Kangkung', category: 'Greens, Noodles & Sides', price: 0.80, cost: 0.28, stock: 45, emoji: '🥬' },
+      { id: 'ytf-18', name: 'Lobster Fish Ball', category: 'Fish Balls & Cakes', price: 1.00, cost: 0.45, stock: 45, emoji: '🦞' },
+      // Combo & Set Menu Items
+      { id: 'set-1', name: 'Set Sotong Kangkung', category: 'Combo & Set Menu', price: 7.00, cost: 3.10, stock: 25, emoji: '🦑' },
+      { id: 'set-2', name: 'Set Tauhu Bakar', category: 'Combo & Set Menu', price: 5.00, cost: 2.10, stock: 30, emoji: '🔥' },
+      { id: 'set-3', name: 'Set Yong Tau Foo Single (Tiada Sotong)', category: 'Combo & Set Menu', price: 10.00, cost: 4.50, stock: 25, emoji: '🍲' },
+      { id: 'set-4', name: 'Set Yong Tau Foo Mix (Tambah Sotong)', category: 'Combo & Set Menu', price: 15.00, cost: 6.80, stock: 20, emoji: '🍱' },
+      { id: 'set-5', name: 'Set Dumpling Ayam', category: 'Combo & Set Menu', price: 6.00, cost: 2.60, stock: 30, emoji: '🥟' },
+      { id: 'set-6', name: 'Set Dumpling Daging', category: 'Combo & Set Menu', price: 7.00, cost: 3.10, stock: 28, emoji: '🥩' },
+      { id: 'set-7', name: 'Set Dumpling Mix', category: 'Combo & Set Menu', price: 8.00, cost: 3.50, stock: 25, emoji: '🥢' },
+      { id: 'set-8', name: 'Set Dumpling Noodles', category: 'Combo & Set Menu', price: 9.00, cost: 3.90, stock: 25, emoji: '🍜' },
+      { id: 'set-9', name: 'Set Dimsum Single', category: 'Combo & Set Menu', price: 5.00, cost: 2.20, stock: 35, emoji: '🥡' },
+      { id: 'set-10', name: 'Set Dimsum Double', category: 'Combo & Set Menu', price: 12.00, cost: 5.20, stock: 25, emoji: '🥡' },
+      { id: 'set-11', name: 'Set Dimsum Family', category: 'Combo & Set Menu', price: 18.00, cost: 7.80, stock: 20, emoji: '👨‍👩‍👧‍👦' }
+    ];
+
+    function generateSeedOrders() {
+      const now = Date.now();
+      const minsAgo = (m) => new Date(now - m * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      return [
+        {
+          id: 'YTF-101',
+          timestamp: minsAgo(95),
+          orderType: 'Dine-In',
+          table: 'Table 3',
+          paymentMethod: 'Cash',
+          base: SOUP_BASES[0], // Sup
+          noodle: NOODLE_OPTIONS[3], // Kuey Teow (RM 1.50)
+          items: [
+            { id: 'ytf-1', name: 'Tauhu Pok', emoji: '🟧', qty: 2, price: 0.80, cost: 0.35 },
+            { id: 'ytf-6', name: 'Fish Ball', emoji: '⚪', qty: 3, price: 0.80, cost: 0.30 },
+            { id: 'ytf-9', name: 'Fish Cake Cheese', emoji: '🧀', qty: 2, price: 1.00, cost: 0.45 },
+            { id: 'ytf-17', name: 'Kangkung', emoji: '🥬', qty: 1, price: 0.80, cost: 0.28 }
+          ],
+          notes: 'Extra fried shallots',
+          totalRevenue: 8.30,
+          totalCost: 3.63,
+          status: 'Completed'
+        },
+        {
+          id: 'YTF-102',
+          timestamp: minsAgo(62),
+          orderType: 'Takeaway (Bungkus)',
+          table: 'Bungkus',
+          paymentMethod: 'QR Pay',
+          base: SOUP_BASES[1], // Sos Hitam
+          noodle: NOODLE_OPTIONS[0], // No Noodles (RM 0.00)
+          items: [
+            { id: 'ytf-16', name: 'Chee Cheong Fun', emoji: '🍜', qty: 2, price: 1.00, cost: 0.42 },
+            { id: 'ytf-7', name: 'Fried Bean Curd', emoji: '🥠', qty: 2, price: 0.80, cost: 0.35 },
+            { id: 'ytf-12', name: 'Gegelung Sotong', emoji: '🦑', qty: 1, price: 1.50, cost: 0.70 },
+            { id: 'ytf-4', name: 'Crab Filamen Stick', emoji: '🦀', qty: 2, price: 0.80, cost: 0.35 }
+          ],
+          notes: 'Extra Sos Hitam & sesame seeds',
+          totalRevenue: 6.70,
+          totalCost: 3.34,
+          status: 'Completed'
+        },
+        {
+          id: 'YTF-103',
+          timestamp: minsAgo(14),
+          orderType: 'Dine-In',
+          table: 'Table 5',
+          paymentMethod: 'QR Pay',
+          base: SOUP_BASES[0], // Sup
+          noodle: NOODLE_OPTIONS[2], // Bihun (RM 1.50)
+          items: [
+            { id: 'ytf-2', name: 'Bergedil Ikan', emoji: '🥔', qty: 2, price: 0.80, cost: 0.38 },
+            { id: 'ytf-13', name: 'Vegie Fish Roll', emoji: '🫔', qty: 1, price: 1.50, cost: 0.68 },
+            { id: 'ytf-11', name: 'Telur Puyuh', emoji: '🥚', qty: 2, price: 0.80, cost: 0.36 },
+            { id: 'ytf-17', name: 'Kangkung', emoji: '🥬', qty: 1, price: 0.80, cost: 0.28 }
+          ],
+          notes: 'Separate soup',
+          totalRevenue: 7.00,
+          totalCost: 3.29,
+          status: 'Preparing'
+        },
+        {
+          id: 'YTF-104',
+          timestamp: minsAgo(4),
+          orderType: 'Takeaway (Bungkus)',
+          table: 'Bungkus',
+          paymentMethod: 'Cash',
+          base: SOUP_BASES[1], // Sos Hitam
+          noodle: NOODLE_OPTIONS[1], // Mee Kuning (RM 1.50)
+          items: [
+            { id: 'ytf-3', name: 'Fried Fish Ball', emoji: '🟠', qty: 2, price: 0.80, cost: 0.32 },
+            { id: 'ytf-15', name: 'Fish & Soy', emoji: '🍢', qty: 1, price: 1.50, cost: 0.68 },
+            { id: 'ytf-14', name: 'Vegie Fish Cake', emoji: '🥦', qty: 1, price: 1.00, cost: 0.44 },
+            { id: 'ytf-10', name: 'Sosej', emoji: '🌭', qty: 2, price: 0.80, cost: 0.32 }
+          ],
+          notes: 'No chili sauce',
+          totalRevenue: 7.20,
+          totalCost: 3.30,
+          status: 'Ready'
+        }
+      ];
+    }
+
+    // Application Runtime State
+    let state = {
+      items: [],
+      orders: [],
+      nextOrderNum: 105,
+      activeTab: 'pos',
+      posPriceFilter: 'All',
+      kdsFilter: 'active',
+      cart: {
+        baseId: 'base-sup',
+        noodleId: 'ndl-none',
+        orderType: 'Dine-In',
+        table: 'Table 1',
+        paymentMethod: 'Cash',
+        notes: '',
+        pieces: {} // { itemId: qty }
+      }
+    };
+
+    // =========================================================================
+    // 2. PERSISTENCE & INITIALIZATION
+    // =========================================================================
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state.items = parsed.items || JSON.parse(JSON.stringify(INITIAL_ITEMS));
+          state.orders = parsed.orders || generateSeedOrders();
+          state.nextOrderNum = parsed.nextOrderNum || 105;
+        } else {
+          resetStateToDefault(false);
+        }
+      } catch (err) {
+        console.error('Failed to load state from localStorage:', err);
+        resetStateToDefault(false);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          items: state.items,
+          orders: state.orders,
+          nextOrderNum: state.nextOrderNum
+        }));
+      } catch (err) {
+        console.error('Failed to save state:', err);
+      }
+    }
+
+    function resetStateToDefault(notify = true) {
+      state.items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+      state.orders = generateSeedOrders();
+      state.nextOrderNum = 105;
+      state.cart = {
+        baseId: 'base-sup',
+        noodleId: 'ndl-none',
+        orderType: 'Dine-In',
+        table: 'Table 1',
+        paymentMethod: 'Cash',
+        notes: '',
+        pieces: {}
+      };
+      saveState();
+      renderAll();
+      if (notify) {
+        showToast('Demo data has been reset to initial 17-item store stock & orders.', 'info');
+      }
+    }
+
+    function promptClearOrders() {
+      showConfirm(
+        'Clear All Order History?',
+        'This will clear all recorded sales and kitchen tickets so you can start a fresh shift with current inventory counts.',
+        () => {
+          state.orders = [];
+          state.nextOrderNum = 101;
+          saveState();
+          renderAll();
+          showToast('All orders cleared for a fresh shift.', 'info');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 3. UI HELPERS (FORMATTING, TOASTS & CUSTOM CONFIRM MODAL)
+    // =========================================================================
+    function formatRM(amount) {
+      return 'RM ' + Number(amount || 0).toFixed(2);
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-slate-900 text-white border-l-4 border-emerald-500',
+        error: 'bg-rose-950 text-white border-l-4 border-rose-500',
+        warning: 'bg-amber-950 text-white border-l-4 border-amber-400',
+        info: 'bg-slate-800 text-white border-l-4 border-sky-400'
+      };
+      const icons = { success: '✅', error: '⚠️', warning: '📦', info: 'ℹ️' };
+
+      toast.className = `pointer-events-auto p-3.5 rounded-xl shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.success}`;
+      toast.innerHTML = `<span class="text-base">${icons[type] || '✅'}</span><span>${message}</span>`;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function showConfirm(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const cancelBtn = document.getElementById('confirm-cancel-btn');
+      const okBtn = document.getElementById('confirm-ok-btn');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      cancelBtn.onclick = cleanup;
+      okBtn.onclick = () => {
+        cleanup();
+        onConfirm();
+      };
+    }
+
+    function promptResetDemo() {
+      showConfirm(
+        'Reset Demo Store Data?',
+        'This will restore all 17 Yong Tau Foo items to their default stock quantities and reset today’s sales history.',
+        () => resetStateToDefault(true)
+      );
+    }
+
+    // =========================================================================
+    // 4. NAVIGATION & HEADER BADGES
+    // =========================================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+
+      // Update Nav Buttons
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('bg-amber-600', 'text-white', 'shadow-sm');
+        btn.classList.add('text-slate-300', 'hover:bg-slate-800', 'hover:text-white');
+      });
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-slate-300', 'hover:bg-slate-800', 'hover:text-white');
+        activeBtn.classList.add('bg-amber-600', 'text-white', 'shadow-sm');
+      }
+
+      // Toggle Sections
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+      renderAll();
+    }
+
+    function updateHeaderBadges() {
+      const activeKdsCount = state.orders.filter(o => o.status !== 'Completed').length;
+      const kdsBadge = document.getElementById('kds-badge');
+      kdsBadge.textContent = activeKdsCount;
+      kdsBadge.classList.toggle('bg-terracotta-500', activeKdsCount > 0);
+      kdsBadge.classList.toggle('bg-slate-700', activeKdsCount === 0);
+
+      const lowStockCount = state.items.filter(i => i.stock <= 15).length;
+      const lowBadge = document.getElementById('low-stock-badge');
+      if (lowStockCount > 0) {
+        lowBadge.textContent = lowStockCount;
+        lowBadge.classList.remove('hidden');
+      } else {
+        lowBadge.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 5. BUILD-YOUR-BOWL POS ORDERING LOGIC
+    // =========================================================================
+    function renderBaseOptions() {
+      const container = document.getElementById('base-options');
+      container.innerHTML = SOUP_BASES.map(base => {
+        const isSelected = state.cart.baseId === base.id;
+        return `
+          <button type="button" onclick="selectBase('${base.id}')"
+            class="text-left p-3.5 rounded-xl border-2 transition flex flex-col justify-between ${
+              isSelected
+                ? 'border-amber-500 bg-amber-50/70 shadow-xs'
+                : 'border-slate-200 hover:border-amber-300 bg-white'
+            }">
+            <div class="flex items-center justify-between w-full mb-1">
+              <span class="text-xl">${base.emoji}</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md ${
+                base.price === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+              }">
+                ${base.price === 0 ? 'Included' : '+' + formatRM(base.price)}
+              </span>
+            </div>
+            <div>
+              <p class="text-xs sm:text-sm font-bold text-slate-900 leading-snug">${base.name}</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">${base.desc}</p>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderNoodleOptions() {
+      const container = document.getElementById('noodle-options');
+      container.innerHTML = NOODLE_OPTIONS.map(noodle => {
+        const isSelected = state.cart.noodleId === noodle.id;
+        return `
+          <button type="button" onclick="selectNoodle('${noodle.id}')"
+            class="p-2.5 rounded-xl border-2 text-center transition ${
+              isSelected
+                ? 'border-amber-500 bg-amber-50/70 shadow-xs'
+                : 'border-slate-200 hover:border-amber-300 bg-white'
+            }">
+            <p class="text-xs font-bold text-slate-900 truncate">${noodle.name}</p>
+            <p class="text-[11px] font-semibold mt-0.5 ${noodle.price === 0 ? 'text-slate-400' : 'text-amber-700'}">
+              ${noodle.price === 0 ? 'RM 0.00' : '+' + formatRM(noodle.price)}
+            </p>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderPosPriceFilters() {
+      const pieceItems = state.items.filter(i => i.category !== 'Combo & Set Menu');
+      const tiers = [
+        { label: `All Pieces (${pieceItems.length})`, value: 'All' },
+        { label: 'RM 0.80', value: '0.80' },
+        { label: 'RM 1.00', value: '1.00' },
+        { label: 'RM 1.50', value: '1.50' }
+      ];
+      const container = document.getElementById('pos-price-tabs');
+      container.innerHTML = tiers.map(tier => {
+        const active = state.posPriceFilter === tier.value;
+        return `
+          <button type="button" onclick="setPosPriceFilter('${tier.value}')"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+              active
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">
+            ${tier.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderItemCard(item, accentColor = 'amber') {
+      const inCartQty = state.cart.pieces[item.id] || 0;
+      const remainingStock = item.stock - inCartQty;
+      const isOutOfStock = item.stock <= 0;
+      const maxReached = remainingStock <= 0;
+
+      let stockBadgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      let stockText = `${item.stock} left`;
+      if (isOutOfStock) {
+        stockBadgeClass = 'bg-rose-100 text-rose-700 border-rose-200';
+        stockText = 'Sold Out';
+      } else if (item.stock <= 15) {
+        stockBadgeClass = 'bg-amber-100 text-amber-800 border-amber-300';
+        stockText = `Low: ${item.stock} left`;
+      }
+
+      const activeBorder = accentColor === 'terracotta'
+        ? 'border-terracotta-500 bg-orange-50/40 shadow-xs'
+        : 'border-amber-400 bg-amber-50/40 shadow-xs';
+      const addBtnColor = accentColor === 'terracotta'
+        ? 'bg-terracotta-600 hover:bg-terracotta-700 text-white shadow-xs active:scale-95'
+        : 'bg-amber-600 hover:bg-amber-700 text-white shadow-xs active:scale-95';
+
+      return `
+        <div class="rounded-2xl border p-3.5 transition flex flex-col justify-between ${
+          inCartQty > 0
+            ? activeBorder
+            : isOutOfStock
+            ? 'border-slate-200 bg-slate-50 opacity-60'
+            : 'border-slate-200 bg-white hover:border-amber-300'
+        }">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">${item.emoji}</span>
+              <div>
+                <h4 class="text-xs sm:text-sm font-bold text-slate-900 leading-snug">${item.name}</h4>
+                <span class="text-[11px] text-slate-400">${item.category}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
+            <div>
+              <p class="text-sm font-extrabold text-terracotta-600">${formatRM(item.price)}</p>
+              <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md border ${stockBadgeClass}">
+                ${stockText}
+              </span>
+            </div>
+
+            <!-- Stepper Controls -->
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="updatePieceQty('${item.id}', -1)" ${inCartQty === 0 ? 'disabled' : ''}
+                class="w-9 h-9 rounded-xl font-extrabold text-base flex items-center justify-center transition ${
+                  inCartQty === 0
+                    ? 'bg-slate-100 text-slate-300 cursor-not-allowed'
+                    : 'bg-slate-200 hover:bg-slate-300 text-slate-800 active:scale-95'
+                }">
+                −
+              </button>
+              <span class="w-7 text-center font-extrabold text-sm text-slate-900">${inCartQty}</span>
+              <button type="button" onclick="updatePieceQty('${item.id}', 1)" ${maxReached ? 'disabled' : ''}
+                class="w-9 h-9 rounded-xl font-extrabold text-base flex items-center justify-center transition ${
+                  maxReached
+                    ? 'bg-slate-100 text-slate-300 cursor-not-allowed'
+                    : addBtnColor
+                }">
+                +
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPosItems() {
+      const grid = document.getElementById('pos-items-grid');
+      const setsGrid = document.getElementById('pos-sets-grid');
+      const query = (document.getElementById('pos-search')?.value || '').toLowerCase().trim();
+
+      const pieceItems = state.items.filter(item => item.category !== 'Combo & Set Menu');
+      const setItems = state.items.filter(item => item.category === 'Combo & Set Menu');
+
+      const filteredPieces = pieceItems.filter(item => {
+        const matchesPrice = state.posPriceFilter === 'All' || item.price.toFixed(2) === state.posPriceFilter;
+        const matchesSearch = item.name.toLowerCase().includes(query) || item.category.toLowerCase().includes(query);
+        return matchesPrice && matchesSearch;
+      });
+
+      if (filteredPieces.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-10 text-center text-slate-400">
+            <p class="text-sm font-semibold">No Yong Tau Foo pieces match your filter.</p>
+          </div>
+        `;
+      } else {
+        grid.innerHTML = filteredPieces.map(item => renderItemCard(item, 'amber')).join('');
+      }
+
+      const filteredSets = setItems.filter(item =>
+        !query || item.name.toLowerCase().includes(query) || item.category.toLowerCase().includes(query)
+      );
+
+      if (setsGrid) {
+        if (filteredSets.length === 0) {
+          setsGrid.innerHTML = `
+            <div class="col-span-full py-8 text-center text-slate-400">
+              <p class="text-sm font-semibold">No Combo or Set items match your search.</p>
+            </div>
+          `;
+        } else {
+          setsGrid.innerHTML = filteredSets.map(item => renderItemCard(item, 'terracotta')).join('');
+        }
+      }
+    }
+
+    function selectBase(baseId) {
+      state.cart.baseId = baseId;
+      renderBaseOptions();
+      renderCartSummary();
+    }
+
+    function selectNoodle(noodleId) {
+      state.cart.noodleId = noodleId;
+      renderNoodleOptions();
+      renderCartSummary();
+    }
+
+    function setPosPriceFilter(priceTier) {
+      state.posPriceFilter = priceTier;
+      renderPosPriceFilters();
+      renderPosItems();
+    }
+
+    function setPaymentMethod(method) {
+      state.cart.paymentMethod = method;
+      const cashBtn = document.getElementById('btn-pay-cash');
+      const qrBtn = document.getElementById('btn-pay-qr');
+      if (method === 'Cash') {
+        cashBtn.className = 'py-1.5 px-3 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
+        qrBtn.className = 'py-1.5 px-3 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+      } else {
+        qrBtn.className = 'py-1.5 px-3 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
+        cashBtn.className = 'py-1.5 px-3 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+      }
+    }
+
+    function setOrderType(type) {
+      state.cart.orderType = type;
+      const dineInBtn = document.getElementById('btn-dine-in');
+      const bungkusBtn = document.getElementById('btn-bungkus');
+      const tableBox = document.getElementById('table-selector-box');
+
+      if (type === 'Dine-In') {
+        dineInBtn.className = 'py-2 px-3 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
+        bungkusBtn.className = 'py-2 px-3 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+        tableBox.classList.remove('hidden');
+        tableBox.classList.add('flex');
+      } else {
+        bungkusBtn.className = 'py-2 px-3 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
+        dineInBtn.className = 'py-2 px-3 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+        tableBox.classList.add('hidden');
+        tableBox.classList.remove('flex');
+      }
+    }
+
+    function updatePieceQty(itemId, delta) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      const current = state.cart.pieces[itemId] || 0;
+      const next = current + delta;
+
+      if (next <= 0) {
+        delete state.cart.pieces[itemId];
+      } else if (next > item.stock) {
+        showToast(`Only ${item.stock} pcs of ${item.name} available in store.`, 'warning');
+        return;
+      } else {
+        state.cart.pieces[itemId] = next;
+      }
+
+      renderPosItems();
+      renderCartSummary();
+    }
+
+    function clearCart() {
+      state.cart.pieces = {};
+      state.cart.notes = '';
+      document.getElementById('order-notes').value = '';
+      renderPosItems();
+      renderCartSummary();
+    }
+
+    function renderCartSummary() {
+      const base = SOUP_BASES.find(b => b.id === state.cart.baseId) || SOUP_BASES[0];
+      const noodle = NOODLE_OPTIONS.find(n => n.id === state.cart.noodleId) || NOODLE_OPTIONS[0];
+
+      document.getElementById('cart-next-id').textContent = `Next Ticket: #YTF-${state.nextOrderNum}`;
+      document.getElementById('summary-base').textContent = base.name;
+      document.getElementById('summary-noodle').textContent = noodle.name;
+
+      const listEl = document.getElementById('cart-items-list');
+      const selectedEntries = Object.entries(state.cart.pieces);
+
+      let totalPieces = 0;
+      let piecesSubtotal = 0;
+
+      if (selectedEntries.length === 0) {
+        listEl.innerHTML = `
+          <div class="py-8 text-center text-slate-400">
+            <p class="text-xs font-medium">Bowl is empty</p>
+            <p class="text-[11px] mt-0.5">Select Yong Tau Foo pieces on the left</p>
+          </div>
+        `;
+      } else {
+        listEl.innerHTML = selectedEntries.map(([itemId, qty]) => {
+          const item = state.items.find(i => i.id === itemId);
+          if (!item) return '';
+          const lineTotal = item.price * qty;
+          totalPieces += qty;
+          piecesSubtotal += lineTotal;
+
+          return `
+            <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-base">${item.emoji}</span>
+                <div class="truncate">
+                  <p class="font-bold text-slate-800 truncate">${item.name}</p>
+                  <p class="text-[11px] text-slate-400">${formatRM(item.price)} × ${qty}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-bold text-slate-900">${formatRM(lineTotal)}</span>
+                <button type="button" onclick="updatePieceQty('${item.id}', -1)" class="w-6 h-6 rounded-md bg-slate-100 hover:bg-rose-100 hover:text-rose-600 font-bold text-slate-600">−</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const baseAndNoodleTotal = base.price + noodle.price;
+      const grandTotal = baseAndNoodleTotal + piecesSubtotal;
+
+      document.getElementById('cart-piece-count').textContent = `${totalPieces} ${totalPieces === 1 ? 'item' : 'items'}`;
+      document.getElementById('cart-pieces-subcount').textContent = totalPieces;
+      document.getElementById('cart-base-price').textContent = formatRM(baseAndNoodleTotal);
+      document.getElementById('cart-pieces-price').textContent = formatRM(piecesSubtotal);
+      document.getElementById('cart-total-price').textContent = formatRM(grandTotal);
+    }
+
+    function placeOrder() {
+      const selectedEntries = Object.entries(state.cart.pieces);
+      if (selectedEntries.length === 0) {
+        showToast('Please select at least 1 Yong Tau Foo piece or Set before placing the order.', 'error');
+        return;
+      }
+
+      // Validate stock & build order line items
+      const orderItems = [];
+      let piecesRevenue = 0;
+      let piecesCost = 0;
+
+      for (const [itemId, qty] of selectedEntries) {
+        const storeItem = state.items.find(i => i.id === itemId);
+        if (!storeItem || storeItem.stock < qty) {
+          showToast(`Insufficient stock for ${storeItem ? storeItem.name : 'item'}. Please adjust quantity.`, 'error');
+          return;
+        }
+        orderItems.push({
+          id: storeItem.id,
+          name: storeItem.name,
+          emoji: storeItem.emoji,
+          qty: qty,
+          price: storeItem.price,
+          cost: storeItem.cost
+        });
+        piecesRevenue += storeItem.price * qty;
+        piecesCost += storeItem.cost * qty;
+      }
+
+      // Deduct stock from store inventory
+      for (const line of orderItems) {
+        const storeItem = state.items.find(i => i.id === line.id);
+        storeItem.stock -= line.qty;
+      }
+
+      const base = SOUP_BASES.find(b => b.id === state.cart.baseId) || SOUP_BASES[0];
+      const noodle = NOODLE_OPTIONS.find(n => n.id === state.cart.noodleId) || NOODLE_OPTIONS[0];
+      const tableVal = state.cart.orderType === 'Dine-In'
+        ? document.getElementById('table-number').value
+        : 'Bungkus';
+      const notesVal = document.getElementById('order-notes').value.trim();
+
+      const totalRevenue = Number((piecesRevenue + base.price + noodle.price).toFixed(2));
+      const totalCost = Number((piecesCost + base.cost + noodle.cost).toFixed(2));
+
+      const newOrder = {
+        id: `YTF-${state.nextOrderNum}`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        orderType: state.cart.orderType,
+        table: tableVal,
+        paymentMethod: state.cart.paymentMethod,
+        base: base,
+        noodle: noodle,
+        items: orderItems,
+        notes: notesVal,
+        totalRevenue,
+        totalCost,
+        status: 'Preparing'
+      };
+
+      state.orders.unshift(newOrder);
+      state.nextOrderNum += 1;
+
+      // Clear current bowl & persist
+      clearCart();
+      saveState();
+      renderAll();
+
+      showToast(`Order #${newOrder.id} (${tableVal} • ${newOrder.paymentMethod}) sent to Kitchen & stock deducted!`, 'success');
+    }
+
+    // =========================================================================
+    // 6. KITCHEN DISPLAY SYSTEM (KDS) LOGIC
+    // =========================================================================
+    function setKdsFilter(filter) {
+      state.kdsFilter = filter;
+      const activeBtn = document.getElementById('kds-tab-active');
+      const compBtn = document.getElementById('kds-tab-completed');
+
+      if (filter === 'active') {
+        activeBtn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white transition';
+        compBtn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      } else {
+        compBtn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white transition';
+        activeBtn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      }
+      renderKds();
+    }
+
+    function advanceOrderStatus(orderId, nextStatus) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      order.status = nextStatus;
+      saveState();
+      renderAll();
+      showToast(`Ticket #${orderId} marked as ${nextStatus}.`, 'info');
+    }
+
+    function renderKds() {
+      const activeOrders = state.orders.filter(o => o.status !== 'Completed');
+      const completedOrders = state.orders.filter(o => o.status === 'Completed');
+
+      document.getElementById('kds-active-count').textContent = activeOrders.length;
+      document.getElementById('kds-completed-count').textContent = completedOrders.length;
+
+      const list = state.kdsFilter === 'active' ? activeOrders : completedOrders;
+      const grid = document.getElementById('kds-grid');
+
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-12 text-center">
+            <p class="text-3xl mb-2">🍲</p>
+            <p class="text-base font-bold text-slate-800">No ${state.kdsFilter === 'active' ? 'active kitchen tickets' : 'completed orders'} right now</p>
+            <p class="text-xs text-slate-500 mt-1">New bowls placed from the Counter Order tab will appear here immediately.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = list.map(order => {
+        const isReady = order.status === 'Ready';
+        const isCompleted = order.status === 'Completed';
+        const totalPieces = order.items.reduce((sum, i) => sum + i.qty, 0);
+
+        let headerBg = 'bg-amber-600 text-white';
+        if (isReady) headerBg = 'bg-emerald-600 text-white';
+        if (isCompleted) headerBg = 'bg-slate-700 text-white';
+
+        return `
+          <div class="bg-white rounded-2xl border-2 ${isReady ? 'border-emerald-400' : 'border-slate-200'} shadow-sm overflow-hidden flex flex-col justify-between">
+            <div>
+              <!-- Ticket Header -->
+              <div class="${headerBg} px-4 py-3 flex items-center justify-between">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-extrabold text-base">#${order.id}</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-black/20">
+                      ${order.table}
+                    </span>
+                  </div>
+                  <p class="text-[11px] opacity-90 mt-0.5">Ordered at ${order.timestamp} • ${totalPieces} pcs</p>
+                </div>
+                <span class="text-xs font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-white/20">
+                  ${order.status}
+                </span>
+              </div>
+
+              <!-- Base & Noodle Highlight -->
+              <div class="p-4 bg-slate-50 border-b border-slate-100 space-y-1">
+                <p class="text-xs font-bold text-slate-900">
+                  ${order.base.emoji} ${order.base.name}
+                </p>
+                <p class="text-xs font-semibold text-amber-800">
+                  🍜 Noodle: ${order.noodle.name}
+                </p>
+              </div>
+
+              <!-- Pieces Checklist -->
+              <div class="p-4 space-y-2">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pieces to Blanch:</p>
+                <ul class="space-y-1.5">
+                  ${order.items.map(item => `
+                    <li class="flex items-center justify-between text-sm bg-slate-50/80 px-3 py-1.5 rounded-lg border border-slate-100">
+                      <span class="font-medium text-slate-800">${item.emoji} ${item.name}</span>
+                      <span class="font-extrabold text-slate-900 bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md text-xs">×${item.qty}</span>
+                    </li>
+                  `).join('')}
+                </ul>
+
+                ${order.notes ? `
+                  <div class="mt-3 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 font-semibold">
+                    📝 Note: ${order.notes}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- Action Footer -->
+            <div class="p-4 pt-0">
+              ${order.status === 'Preparing' ? `
+                <button onclick="advanceOrderStatus('${order.id}', 'Ready')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-xs transition">
+                  🔔 Mark Ready for Pickup / Serve
+                </button>
+              ` : order.status === 'Ready' ? `
+                <button onclick="advanceOrderStatus('${order.id}', 'Completed')" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-xs transition">
+                  ✅ Complete & Clear Ticket
+                </button>
+              ` : `
+                <div class="text-center text-xs font-semibold text-slate-400 py-2 bg-slate-50 rounded-xl">
+                  Served & Closed (${formatRM(order.totalRevenue)})
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. STORE INVENTORY MANAGEMENT LOGIC
+    // =========================================================================
+    function renderInventory() {
+      const totalSkus = state.items.length;
+      const totalPieces = state.items.reduce((sum, i) => sum + i.stock, 0);
+      const lowStockCount = state.items.filter(i => i.stock <= 15).length;
+      const stockRetailValuation = state.items.reduce((sum, i) => sum + (i.stock * i.price), 0);
+
+      document.getElementById('inv-kpi-skus').textContent = totalSkus;
+      document.getElementById('inv-kpi-pieces').textContent = totalPieces.toLocaleString();
+      document.getElementById('inv-kpi-low').textContent = lowStockCount;
+      document.getElementById('inv-kpi-value').textContent = formatRM(stockRetailValuation);
+
+      const search = (document.getElementById('inv-search')?.value || '').toLowerCase().trim();
+      const priceFilter = document.getElementById('inv-price-filter')?.value || 'All';
+
+      const filtered = state.items.filter(item => {
+        const matchPrice = priceFilter === 'All'
+          ? true
+          : priceFilter === 'Sets'
+          ? item.category === 'Combo & Set Menu'
+          : item.price.toFixed(2) === priceFilter;
+        const matchName = item.name.toLowerCase().includes(search) || item.category.toLowerCase().includes(search);
+        return matchPrice && matchName;
+      });
+
+      const tbody = document.getElementById('inventory-table-body');
+      tbody.innerHTML = filtered.map(item => {
+        const profitPerPc = item.price - item.cost;
+        const marginPct = item.price > 0 ? Math.round((profitPerPc / item.price) * 100) : 0;
+
+        let statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">In Stock</span>`;
+        if (item.stock === 0) {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">Out of Stock</span>`;
+        } else if (item.stock <= 15) {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Low Stock</span>`;
+        }
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xl">${item.emoji}</span>
+                <span class="font-bold text-slate-900">${item.name}</span>
+              </div>
+            </td>
+            <td class="py-3.5 px-4 text-xs text-slate-500 font-medium">${item.category}</td>
+            <td class="py-3.5 px-4 text-right text-slate-600 font-medium">${formatRM(item.cost)}</td>
+            <td class="py-3.5 px-4 text-right font-bold text-slate-900">${formatRM(item.price)}</td>
+            <td class="py-3.5 px-4 text-right">
+              <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">+${formatRM(profitPerPc)} (${marginPct}%)</span>
+            </td>
+            <td class="py-3.5 px-4 text-center">
+              <span class="font-extrabold text-base ${item.stock <= 15 ? 'text-rose-600' : 'text-slate-900'}">${item.stock}</span>
+              <span class="text-xs text-slate-400">pcs</span>
+            </td>
+            <td class="py-3.5 px-4 text-center">${statusBadge}</td>
+            <td class="py-3.5 px-4 text-right">
+              <div class="inline-flex items-center gap-1.5">
+                <button onclick="quickRestock('${item.id}', 10)" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs border border-emerald-200 transition">
+                  +10
+                </button>
+                <button onclick="quickRestock('${item.id}', 30)" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs border border-emerald-200 transition">
+                  +30
+                </button>
+                <button onclick="openEditItemModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+                  Edit
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function quickRestock(itemId, amount) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+      item.stock += amount;
+      saveState();
+      renderAll();
+      showToast(`Restocked +${amount} pcs of ${item.name} (Total: ${item.stock} pcs).`, 'success');
+    }
+
+    function openAddItemModal() {
+      document.getElementById('item-modal-title').textContent = 'Add New Yong Tau Foo Item';
+      document.getElementById('item-id').value = '';
+      document.getElementById('item-emoji').value = '🥟';
+      document.getElementById('item-name').value = '';
+      document.getElementById('item-category').value = 'Tofu & Soy';
+      document.getElementById('item-cost').value = '';
+      document.getElementById('item-price').value = '';
+      document.getElementById('item-stock').value = '40';
+
+      const modal = document.getElementById('item-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openEditItemModal(itemId) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      document.getElementById('item-modal-title').textContent = 'Edit Item Price & Stock';
+      document.getElementById('item-id').value = item.id;
+      document.getElementById('item-emoji').value = item.emoji;
+      document.getElementById('item-name').value = item.name;
+      document.getElementById('item-category').value = item.category;
+      document.getElementById('item-cost').value = item.cost.toFixed(2);
+      document.getElementById('item-price').value = item.price.toFixed(2);
+      document.getElementById('item-stock').value = item.stock;
+
+      const modal = document.getElementById('item-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeItemModal() {
+      const modal = document.getElementById('item-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleSaveItem(event) {
+      event.preventDefault();
+      const id = document.getElementById('item-id').value;
+      const emoji = document.getElementById('item-emoji').value.trim() || '🍢';
+      const name = document.getElementById('item-name').value.trim();
+      const category = document.getElementById('item-category').value;
+      const cost = parseFloat(document.getElementById('item-cost').value);
+      const price = parseFloat(document.getElementById('item-price').value);
+      const stock = parseInt(document.getElementById('item-stock').value, 10);
+
+      if (id) {
+        const existing = state.items.find(i => i.id === id);
+        if (existing) {
+          existing.emoji = emoji;
+          existing.name = name;
+          existing.category = category;
+          existing.cost = cost;
+          existing.price = price;
+          existing.stock = stock;
+          showToast(`Updated ${name} in store inventory.`, 'success');
+        }
+      } else {
+        const newItem = {
+          id: 'ytf-' + Date.now(),
+          emoji,
+          name,
+          category,
+          cost,
+          price,
+          stock
+        };
+        state.items.push(newItem);
+        showToast(`Added "${name}" to menu & store inventory!`, 'success');
+      }
+
+      saveState();
+      closeItemModal();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 8. SALES & PROFIT ANALYTICS LOGIC
+    // =========================================================================
+    function renderAnalytics() {
+      const totalOrders = state.orders.length;
+      const totalRevenue = state.orders.reduce((sum, o) => sum + o.totalRevenue, 0);
+      const totalCogs = state.orders.reduce((sum, o) => sum + o.totalCost, 0);
+      const netProfit = totalRevenue - totalCogs;
+      const marginPct = totalRevenue > 0 ? Math.round((netProfit / totalRevenue) * 100) : 0;
+
+      let totalPiecesSold = 0;
+      const itemSalesMap = {}; // { itemId: { name, emoji, qty, revenue } }
+      const baseCounts = {};
+      const channelCounts = { 'Dine-In': 0, 'Takeaway (Bungkus)': 0 };
+
+      state.orders.forEach(order => {
+        baseCounts[order.base.name] = (baseCounts[order.base.name] || 0) + 1;
+        channelCounts[order.orderType] = (channelCounts[order.orderType] || 0) + 1;
+
+        order.items.forEach(line => {
+          totalPiecesSold += line.qty;
+          if (!itemSalesMap[line.id]) {
+            itemSalesMap[line.id] = {
+              name: line.name,
+              emoji: line.emoji,
+              qty: 0,
+              revenue: 0
+            };
+          }
+          itemSalesMap[line.id].qty += line.qty;
+          itemSalesMap[line.id].revenue += line.qty * line.price;
+        });
+      });
+
+      const avgBowlValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+      const avgPiecesPerBowl = totalOrders > 0 ? (totalPiecesSold / totalOrders).toFixed(1) : '0.0';
+
+      document.getElementById('ana-revenue').textContent = formatRM(totalRevenue);
+      document.getElementById('ana-cogs').textContent = formatRM(totalCogs);
+      document.getElementById('ana-profit').textContent = formatRM(netProfit);
+      document.getElementById('ana-margin-pct').textContent = `${marginPct}% Gross Margin`;
+      document.getElementById('ana-bowls').textContent = totalOrders;
+      document.getElementById('ana-avg-bowl').textContent = `Avg ${formatRM(avgBowlValue)} / bowl`;
+      document.getElementById('ana-pieces-sold').textContent = totalPiecesSold;
+      document.getElementById('ana-avg-pieces').textContent = `Avg ${avgPiecesPerBowl} pcs / bowl`;
+
+      // Render Top 8 Items Bar Chart
+      const topItems = Object.values(itemSalesMap)
+        .sort((a, b) => b.qty - a.qty)
+        .slice(0, 8);
+      const maxQty = topItems.length > 0 ? topItems[0].qty : 1;
+
+      document.getElementById('chart-top-items').innerHTML = topItems.map((item, idx) => {
+        const pct = Math.max(8, Math.round((item.qty / maxQty) * 100));
+        return `
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-bold text-slate-800">
+                <span class="text-slate-400 mr-1">#${idx + 1}</span> ${item.emoji} ${item.name}
+              </span>
+              <span class="font-bold text-slate-700">${item.qty} pcs <span class="text-slate-400 font-normal">(${formatRM(item.revenue)})</span></span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-amber-500 to-terracotta-500 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Render Soup/Sauce Popularity
+      const baseColors = ['bg-amber-500', 'bg-slate-800'];
+      document.getElementById('chart-bases').innerHTML = SOUP_BASES.map((b, i) => {
+        const count = baseCounts[b.name] || 0;
+        const pct = totalOrders > 0 ? Math.round((count / totalOrders) * 100) : 0;
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span class="text-slate-700">${b.emoji} ${b.name}</span>
+              <span class="text-slate-900 font-bold">${count} bowls (${pct}%)</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${baseColors[i % baseColors.length]} rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Render Channels Breakdown
+      const dineInCount = channelCounts['Dine-In'] || 0;
+      const bungkusCount = channelCounts['Takeaway (Bungkus)'] || 0;
+      const dineInPct = totalOrders > 0 ? Math.round((dineInCount / totalOrders) * 100) : 0;
+      const bungkusPct = totalOrders > 0 ? 100 - dineInPct : 0;
+
+      document.getElementById('chart-channels').innerHTML = `
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200/70">
+            <p class="text-xs font-semibold text-amber-900">🍽️ Dine-In</p>
+            <p class="text-xl font-extrabold text-amber-700 mt-0.5">${dineInCount} <span class="text-xs font-bold">(${dineInPct}%)</span></p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-100 border border-slate-200">
+            <p class="text-xs font-semibold text-slate-700">🛍️ Bungkus</p>
+            <p class="text-xl font-extrabold text-slate-900 mt-0.5">${bungkusCount} <span class="text-xs font-bold">(${bungkusPct}%)</span></p>
+          </div>
+        </div>
+      `;
+
+      // Render Recent Sales Ledger Table
+      const ledgerBody = document.getElementById('sales-ledger-body');
+      ledgerBody.innerHTML = state.orders.map(order => {
+        const profit = order.totalRevenue - order.totalCost;
+        const pieceCount = order.items.reduce((s, i) => s + i.qty, 0);
+
+        return `
+          <tr onclick="openReceiptModal('${order.id}')" class="hover:bg-amber-50/50 cursor-pointer transition">
+            <td class="py-3 px-4 font-extrabold text-slate-900">#${order.id}</td>
+            <td class="py-3 px-4 text-xs text-slate-500">${order.timestamp}</td>
+            <td class="py-3 px-4">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md ${order.orderType === 'Dine-In' ? 'bg-amber-100 text-amber-900' : 'bg-slate-200 text-slate-800'}">
+                ${order.table}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-xs text-slate-700">
+              <span class="font-semibold">${order.base.name}</span> • ${order.noodle.name}
+            </td>
+            <td class="py-3 px-4 text-center font-bold text-slate-800">${pieceCount} pcs</td>
+            <td class="py-3 px-4 text-right font-bold text-slate-900">${formatRM(order.totalRevenue)}</td>
+            <td class="py-3 px-4 text-right font-bold text-emerald-600">+${formatRM(profit)}</td>
+            <td class="py-3 px-4 text-center">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                order.status === 'Completed'
+                  ? 'bg-slate-100 text-slate-600'
+                  : order.status === 'Ready'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-amber-100 text-amber-800'
+              }">${order.status}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openReceiptModal(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+
+      document.getElementById('receipt-order-id').textContent = `#${order.id} • ${order.table}`;
+      const profit = order.totalRevenue - order.totalCost;
+
+      document.getElementById('receipt-body').innerHTML = `
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-xs space-y-1">
+          <div class="flex justify-between"><span class="text-slate-500">Time:</span><span class="font-bold">${order.timestamp}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Dining Mode:</span><span class="font-bold">${order.orderType} (${order.table})</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Payment:</span><span class="font-bold">${order.paymentMethod || 'Cash'}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Soup / Base:</span><span class="font-bold">${order.base.name} (${formatRM(order.base.price)})</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Noodles:</span><span class="font-bold">${order.noodle.name} (${formatRM(order.noodle.price)})</span></div>
+        </div>
+
+        <div class="divide-y divide-slate-100 border-t border-b border-slate-200 py-2">
+          ${order.items.map(i => `
+            <div class="py-1.5 flex justify-between text-xs">
+              <span>${i.emoji} ${i.name} × <strong>${i.qty}</strong></span>
+              <span class="font-bold">${formatRM(i.price * i.qty)}</span>
+            </div>
+          `).join('')}
+        </div>
+
+        ${order.notes ? `<p class="text-xs bg-amber-50 text-amber-900 p-2.5 rounded-lg border border-amber-200"><strong>Note:</strong> ${order.notes}</p>` : ''}
+
+        <div class="space-y-1 text-xs pt-1">
+          <div class="flex justify-between text-slate-500"><span>Ingredient Cost (COGS):</span><span>${formatRM(order.totalCost)}</span></div>
+          <div class="flex justify-between text-emerald-600 font-bold"><span>Net Gross Profit:</span><span>+${formatRM(profit)}</span></div>
+          <div class="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-dashed border-slate-300">
+            <span>Total Paid:</span>
+            <span class="text-terracotta-600">${formatRM(order.totalRevenue)}</span>
+          </div>
+        </div>
+      `;
+
+      const modal = document.getElementById('receipt-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeReceiptModal() {
+      const modal = document.getElementById('receipt-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 9. MASTER RENDER ORCHESTRATOR
+    // =========================================================================
+    function renderAll() {
+      updateHeaderBadges();
+      renderBaseOptions();
+      renderNoodleOptions();
+      renderPosPriceFilters();
+      renderPosItems();
+      renderCartSummary();
+      renderKds();
+      renderInventory();
+      renderAnalytics();
+    }
+
+    // Bootstrap App on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
