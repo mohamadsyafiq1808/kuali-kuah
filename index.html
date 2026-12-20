@@ -219,6 +219,10 @@
 
           <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap text-slate-300 hover:bg-slate-800 hover:text-white">
             <span>📊</span>
+            <span>Sales &amp; Analytics</span>
+          </button>
+        </nav>
+
         <!-- Shop Status Toggle & Reset Demo Action -->
         <div class="flex items-center gap-2">
           <button type="button" id="btn-shop-status" onclick="toggleShopOpenStatus()" class="px-3 py-2 rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
@@ -690,6 +694,9 @@
             <p class="text-xs text-slate-500">Click any order to view full itemized receipt and profit breakdown</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-delete-selected" onclick="promptDeleteSelectedOrders()" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition">
+              🗑️ Delete Selected (<span id="selected-orders-count">0</span>)
+            </button>
             <button type="button" onclick="exportBackupData()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">
               💾 Backup Data
             </button>
@@ -709,6 +716,9 @@
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-3 text-center w-10">
+                  <input type="checkbox" id="select-all-orders" onchange="toggleSelectAllOrders(this.checked)" class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" title="Select all visible orders" />
+                </th>
                 <th class="py-3 px-4">Order #</th>
                 <th class="py-3 px-4">Date &amp; Time</th>
                 <th class="py-3 px-4">Type / Table</th>
@@ -826,6 +836,7 @@
     let state = {
       items: [],
       orders: [],
+      deletedItemIds: [],
       closedDays: {}, // { 'YYYY-MM-DD': 'Rest Day' }
       shopOpen: true,
       nextOrderNum: 105,
@@ -833,6 +844,7 @@
       posPriceFilter: 'All',
       kdsFilter: 'active',
       analyticsDate: getTodayStr(),
+      selectedOrderIds: [],
       cart: {
         baseId: 'base-sup',
         noodleId: 'ndl-none',
@@ -848,7 +860,8 @@
     // 2. PERSISTENCE, AUTO-MIGRATION & BACKUP/RESTORE
     // =========================================================================
     function mergeMenuWithSaved(savedItems) {
-      const defaults = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+      const deletedSet = new Set(Array.isArray(state.deletedItemIds) ? state.deletedItemIds : []);
+      const defaults = JSON.parse(JSON.stringify(INITIAL_ITEMS)).filter(item => !deletedSet.has(item.id));
       if (!Array.isArray(savedItems) || savedItems.length === 0) return defaults;
 
       const savedMap = new Map(savedItems.map(item => [item.id, item]));
@@ -868,9 +881,9 @@
         }
         return defItem;
       });
-      // Keep any custom items added by the user (skip retired ytf-12 replaced by Sotong Besar/Kecil)
+      // Keep any custom items added by the user (skip retired ytf-12 replaced by Sotong Besar/Kecil or deleted items)
       for (const customItem of savedMap.values()) {
-        if (customItem.id === 'ytf-12') continue;
+        if (customItem.id === 'ytf-12' || deletedSet.has(customItem.id)) continue;
         merged.push(customItem);
       }
       return merged;
@@ -895,6 +908,7 @@
 
         if (saved) {
           const parsed = JSON.parse(saved);
+          state.deletedItemIds = Array.isArray(parsed.deletedItemIds) ? parsed.deletedItemIds : [];
           state.items = mergeMenuWithSaved(parsed.items);
           const loadedOrders = Array.isArray(parsed.orders) ? parsed.orders : [];
           state.orders = loadedOrders;
@@ -920,6 +934,7 @@
           updatedAt: new Date().toISOString(),
           items: state.items,
           orders: state.orders,
+          deletedItemIds: state.deletedItemIds,
           closedDays: state.closedDays,
           shopOpen: state.shopOpen,
           nextOrderNum: state.nextOrderNum
@@ -936,6 +951,7 @@
           exportedAt: new Date().toISOString(),
           items: state.items,
           orders: state.orders,
+          deletedItemIds: state.deletedItemIds,
           closedDays: state.closedDays,
           shopOpen: state.shopOpen,
           nextOrderNum: state.nextOrderNum
@@ -980,6 +996,7 @@
             'Restore Backup Data?',
             `This will restore ${Array.isArray(parsed.orders) ? parsed.orders.length : 0} orders and inventory records from your backup file.`,
             () => {
+              state.deletedItemIds = Array.isArray(parsed.deletedItemIds) ? parsed.deletedItemIds : [];
               state.items = mergeMenuWithSaved(parsed.items);
               state.orders = Array.isArray(parsed.orders) ? parsed.orders : [];
               state.closedDays = (parsed.closedDays && typeof parsed.closedDays === 'object') ? parsed.closedDays : {};
@@ -999,6 +1016,7 @@
     }
 
     function resetStateToDefault(notify = true) {
+      state.deletedItemIds = [];
       state.items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
       state.orders = generateSeedOrders();
       state.nextOrderNum = 105;
@@ -1811,11 +1829,34 @@
                 <button onclick="restockItem('${item.id}', 10)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">+10</button>
                 <button onclick="restockItem('${item.id}', 30)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">+30</button>
                 <button onclick="openEditItemModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Edit</button>
+                <button onclick="promptDeleteItem('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">Delete</button>
               </div>
             </td>
           </tr>
         `;
       }).join('');
+    }
+
+    function promptDeleteItem(itemId) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      showConfirm(
+        `Delete "${item.name}"?`,
+        'This item will be removed from Store Inventory and the Counter menu. All previous sales and order records will remain safely preserved.',
+        () => {
+          state.items = state.items.filter(i => i.id !== itemId);
+          if (!state.deletedItemIds.includes(itemId)) {
+            state.deletedItemIds.push(itemId);
+          }
+          if (state.cart.pieces && state.cart.pieces[itemId]) {
+            delete state.cart.pieces[itemId];
+          }
+          saveState();
+          renderAll();
+          showToast(`Deleted "${item.name}" from Store Inventory.`, 'info');
+        }
+      );
     }
 
     function restockItem(itemId, addQty) {
@@ -1912,6 +1953,7 @@
     // =========================================================================
     function setAnalyticsDate(dateVal) {
       state.analyticsDate = dateVal || getTodayStr();
+      state.selectedOrderIds = [];
       renderAnalytics();
     }
 
@@ -1924,187 +1966,251 @@
       const mm = String(dt.getMonth() + 1).padStart(2, '0');
       const dd = String(dt.getDate()).padStart(2, '0');
       state.analyticsDate = `${yyyy}-${mm}-${dd}`;
+      state.selectedOrderIds = [];
       renderAnalytics();
+    }
+
+    function toggleOrderSelection(orderId, isChecked) {
+      if (isChecked) {
+        if (!state.selectedOrderIds.includes(orderId)) {
+          state.selectedOrderIds.push(orderId);
+        }
+      } else {
+        state.selectedOrderIds = state.selectedOrderIds.filter(id => id !== orderId);
+      }
+      updateSelectedOrdersUI();
+    }
+
+    function toggleSelectAllOrders(isChecked) {
+      const todayStr = getTodayStr();
+      const selectedDate = state.analyticsDate || todayStr;
+      const filteredOrders = selectedDate === 'ALL'
+        ? state.orders
+        : state.orders.filter(o => (o.date || todayStr) === selectedDate);
+
+      state.selectedOrderIds = isChecked ? filteredOrders.map(o => o.id) : [];
+      renderAnalytics();
+    }
+
+    function updateSelectedOrdersUI(visibleCount = null) {
+      const btn = document.getElementById('btn-delete-selected');
+      const countSpan = document.getElementById('selected-orders-count');
+      const selectAllBox = document.getElementById('select-all-orders');
+      const count = state.selectedOrderIds.length;
+
+      if (btn && countSpan) {
+        countSpan.textContent = count;
+        btn.classList.toggle('hidden', count === 0);
+      }
+
+      if (selectAllBox && visibleCount !== null) {
+        selectAllBox.checked = visibleCount > 0 && count === visibleCount;
+      }
+    }
+
+    function promptDeleteSelectedOrders() {
+      const count = state.selectedOrderIds.length;
+      if (count === 0) return;
+
+      showConfirm(
+        `Delete ${count} Selected Order${count > 1 ? 's' : ''}?`,
+        'Only the checked orders will be removed from sales, and their pieces will automatically be returned back into store inventory.',
+        () => {
+          const idsToDelete = new Set(state.selectedOrderIds);
+          const removedOrders = state.orders.filter(o => idsToDelete.has(o.id));
+
+          // Restore stock for each deleted order
+          for (const order of removedOrders) {
+            for (const line of order.items) {
+              const storeItem = state.items.find(i => i.id === line.id);
+              if (storeItem) storeItem.stock += line.qty;
+            }
+          }
+
+          state.orders = state.orders.filter(o => !idsToDelete.has(o.id));
+          state.selectedOrderIds = [];
+          saveState();
+          renderAll();
+          showToast(`Deleted ${removedOrders.length} order${removedOrders.length > 1 ? 's' : ''} and restored stock.`, 'info');
+        }
+      );
+    }
+
+    function toggleSelectedDayClosed() {
+      const selectedDate = state.analyticsDate === 'ALL' ? getTodayStr() : state.analyticsDate;
+      if (state.closedDays[selectedDate]) {
+        delete state.closedDays[selectedDate];
+        saveState();
+        renderAnalytics();
+        showToast(`${formatDisplayDate(selectedDate)} re-opened.`, 'success');
+      } else {
+        state.closedDays[selectedDate] = 'Rest Day / Closed';
+        saveState();
+        renderAnalytics();
+        showToast(`${formatDisplayDate(selectedDate)} marked as CLOSED.`, 'warning');
+      }
     }
 
     function renderAnalytics() {
       const todayStr = getTodayStr();
       const selectedDate = state.analyticsDate || todayStr;
-
-      // Sync date picker & quick buttons
-      const dateInput = document.getElementById('analytics-date-picker');
-      if (dateInput && selectedDate !== 'ALL') {
-        dateInput.value = selectedDate;
-      }
-
+      const datePicker = document.getElementById('analytics-date-picker');
       const todayBtn = document.getElementById('btn-ana-today');
       const allBtn = document.getElementById('btn-ana-all');
+      const closedBanner = document.getElementById('closed-day-banner');
+      const markClosedBtn = document.getElementById('btn-mark-closed');
+
+      if (datePicker && selectedDate !== 'ALL') {
+        datePicker.value = selectedDate;
+      }
+
       if (todayBtn && allBtn) {
-        if (selectedDate === todayStr) {
+        if (selectedDate === 'ALL') {
+          allBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600 text-white shadow-xs transition';
+          todayBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition';
+        } else if (selectedDate === todayStr) {
           todayBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600 text-white shadow-xs transition';
           allBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition';
-        } else if (selectedDate === 'ALL') {
-          allBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-xs transition';
-          todayBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition';
         } else {
           todayBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition';
           allBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition';
         }
       }
 
-      // Filter orders by selected date (fallback to todayStr for legacy records without date)
+      const isDayClosed = selectedDate !== 'ALL' && Boolean(state.closedDays[selectedDate]);
+      if (closedBanner) {
+        closedBanner.classList.toggle('hidden', !isDayClosed);
+        const reasonText = document.getElementById('closed-day-reason-text');
+        if (reasonText) {
+          reasonText.textContent = state.closedDays[selectedDate] || 'Rest Day / Closed';
+        }
+      }
+      if (markClosedBtn) {
+        if (selectedDate === 'ALL') {
+          markClosedBtn.classList.add('hidden');
+        } else {
+          markClosedBtn.classList.remove('hidden');
+          markClosedBtn.textContent = isDayClosed ? '🔓 Re-open Day' : '🔒 Mark Day Closed';
+        }
+      }
+
+      const displayLabel = formatDisplayDate(selectedDate);
       const filteredOrders = selectedDate === 'ALL'
         ? state.orders
         : state.orders.filter(o => (o.date || todayStr) === selectedDate);
 
-      const displayLabel = formatDisplayDate(selectedDate);
-      const revLabel = document.getElementById('ana-rev-label');
-      if (revLabel) revLabel.textContent = selectedDate === 'ALL' ? 'Total Revenue' : `Revenue (${displayLabel})`;
-
-      const topSubtitle = document.getElementById('ana-top-subtitle');
-      if (topSubtitle) topSubtitle.textContent = `Ranked by quantity ordered • ${displayLabel}`;
-
-      const ledgerTitle = document.getElementById('ledger-title');
-      if (ledgerTitle) ledgerTitle.textContent = `Sales Ledger — ${displayLabel} (${filteredOrders.length} orders)`;
-
-      // Closed Day Banner & Button
-      const closedBanner = document.getElementById('closed-day-banner');
-      const closedReasonText = document.getElementById('closed-day-reason-text');
-      const markClosedBtn = document.getElementById('btn-mark-closed');
-      const closedReason = selectedDate !== 'ALL' ? state.closedDays[selectedDate] : null;
-      if (closedBanner && closedReasonText && markClosedBtn) {
-        if (selectedDate === 'ALL') {
-          markClosedBtn.classList.add('hidden');
-          closedBanner.classList.add('hidden');
-        } else {
-          markClosedBtn.classList.remove('hidden');
-          if (closedReason) {
-            closedBanner.classList.remove('hidden');
-            closedReasonText.textContent = `Reason: ${closedReason}`;
-            markClosedBtn.textContent = '🔓 Re-open Day';
-          } else {
-            closedBanner.classList.add('hidden');
-            markClosedBtn.textContent = '🔒 Mark Day Closed';
-          }
-        }
-      }
-
-      const totalOrders = filteredOrders.length;
       const totalRevenue = filteredOrders.reduce((sum, o) => sum + o.totalRevenue, 0);
       const totalCogs = filteredOrders.reduce((sum, o) => sum + o.totalCost, 0);
       const netProfit = totalRevenue - totalCogs;
-      const marginPct = totalRevenue > 0 ? Math.round((netProfit / totalRevenue) * 100) : 0;
+      const marginPct = totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : '0.0';
+      const totalOrders = filteredOrders.length;
+      const avgOrder = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+      const totalItemsSold = filteredOrders.reduce((sum, o) => sum + o.items.reduce((a, b) => a + b.qty, 0), 0);
+      const avgItems = totalOrders > 0 ? (totalItemsSold / totalOrders).toFixed(1) : '0.0';
 
-      let totalPiecesSold = 0;
-      const itemSalesMap = {}; // { itemId: { name, emoji, qty, revenue } }
-      const baseCounts = {};
-      const channelCounts = { 'Dine-In': 0, 'Takeaway (Bungkus)': 0 };
-
-      filteredOrders.forEach(order => {
-        baseCounts[order.base.name] = (baseCounts[order.base.name] || 0) + 1;
-        channelCounts[order.orderType] = (channelCounts[order.orderType] || 0) + 1;
-
-        order.items.forEach(line => {
-          totalPiecesSold += line.qty;
-          if (!itemSalesMap[line.id]) {
-            itemSalesMap[line.id] = {
-              name: line.name,
-              emoji: line.emoji,
-              qty: 0,
-              revenue: 0
-            };
-          }
-          itemSalesMap[line.id].qty += line.qty;
-          itemSalesMap[line.id].revenue += line.qty * line.price;
-        });
-      });
-
-      const avgBowlValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
-      const avgPiecesPerBowl = totalOrders > 0 ? (totalPiecesSold / totalOrders).toFixed(1) : '0.0';
-
+      document.getElementById('ana-rev-label').textContent = selectedDate === 'ALL' ? 'Total Revenue (All Days)' : `Revenue (${displayLabel})`;
       document.getElementById('ana-revenue').textContent = formatRM(totalRevenue);
       document.getElementById('ana-cogs').textContent = formatRM(totalCogs);
       document.getElementById('ana-profit').textContent = formatRM(netProfit);
-      document.getElementById('ana-margin-pct').textContent = `${marginPct}% Gross Margin`;
+      document.getElementById('ana-margin-pct').textContent = `${marginPct}% Margin`;
       document.getElementById('ana-bowls').textContent = totalOrders;
-      document.getElementById('ana-avg-bowl').textContent = `Avg ${formatRM(avgBowlValue)} / order`;
-      document.getElementById('ana-pieces-sold').textContent = totalPiecesSold;
-      document.getElementById('ana-avg-pieces').textContent = `Avg ${avgPiecesPerBowl} items / order`;
+      document.getElementById('ana-avg-bowl').textContent = `Avg ${formatRM(avgOrder)} / order`;
+      document.getElementById('ana-pieces-sold').textContent = totalItemsSold;
+      document.getElementById('ana-avg-pieces').textContent = `Avg ${avgItems} items / order`;
 
-      // Top Selling Menu Items Bar Chart
-      const topItemsEl = document.getElementById('chart-top-items');
-      const sortedItems = Object.values(itemSalesMap).sort((a, b) => b.qty - a.qty).slice(0, 8);
-      if (sortedItems.length === 0) {
-        topItemsEl.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">No items sold on ${displayLabel}.</p>`;
+      const ledgerTitle = document.getElementById('ledger-title');
+      if (ledgerTitle) ledgerTitle.textContent = `Sales Ledger — ${displayLabel}`;
+
+      const topSubtitle = document.getElementById('ana-top-subtitle');
+      if (topSubtitle) topSubtitle.textContent = `Ranked by total quantity ordered (${displayLabel})`;
+
+      // Top 8 Selling Items Chart
+      const itemMap = {};
+      for (const order of filteredOrders) {
+        for (const line of order.items) {
+          if (!itemMap[line.name]) {
+            itemMap[line.name] = { name: line.name, emoji: line.emoji || '🍢', qty: 0, rev: 0 };
+          }
+          itemMap[line.name].qty += line.qty;
+          itemMap[line.name].rev += line.qty * line.price;
+        }
+      }
+      const topItems = Object.values(itemMap).sort((a, b) => b.qty - a.qty).slice(0, 8);
+      const maxQty = topItems.length > 0 ? topItems[0].qty : 1;
+      const topContainer = document.getElementById('chart-top-items');
+      if (topItems.length === 0) {
+        topContainer.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">No items sold on ${displayLabel}.</p>`;
       } else {
-        const maxQty = sortedItems[0].qty || 1;
-        topItemsEl.innerHTML = sortedItems.map((item, idx) => {
-          const pct = Math.max(8, Math.round((item.qty / maxQty) * 100));
+        topContainer.innerHTML = topItems.map(item => {
+          const pct = Math.max(6, Math.round((item.qty / maxQty) * 100));
           return `
             <div>
               <div class="flex items-center justify-between text-xs mb-1">
-                <span class="font-bold text-slate-800">${idx + 1}. ${item.emoji} ${item.name}</span>
-                <span class="font-bold text-slate-600">${item.qty} sold • <span class="text-amber-700">${formatRM(item.revenue)}</span></span>
+                <span class="font-bold text-slate-800">${item.emoji} ${item.name}</span>
+                <span class="font-semibold text-slate-600">${item.qty} sold • <span class="text-emerald-600">${formatRM(item.rev)}</span></span>
               </div>
-              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-amber-500 to-terracotta-500 rounded-full" style="width: ${pct}%"></div>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      // Sup vs Sos Hitam Popularity Chart
-      const basesEl = document.getElementById('chart-bases');
-      const baseEntries = Object.entries(baseCounts).sort((a, b) => b[1] - a[1]);
-      if (baseEntries.length === 0) {
-        basesEl.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">No bowl data for ${displayLabel}.</p>`;
-      } else {
-        basesEl.innerHTML = baseEntries.map(([baseName, count]) => {
-          const pct = totalOrders > 0 ? Math.round((count / totalOrders) * 100) : 0;
-          return `
-            <div>
-              <div class="flex justify-between text-xs font-bold mb-1">
-                <span class="text-slate-800">${baseName}</span>
-                <span class="text-slate-600">${count} bowls (${pct}%)</span>
-              </div>
-              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-amber-500 rounded-full" style="width: ${pct}%"></div>
+              <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                <div class="bg-gradient-to-r from-amber-500 to-terracotta-500 h-2.5 rounded-full" style="width: ${pct}%"></div>
               </div>
             </div>
           `;
         }).join('');
       }
 
-      // Dine-In vs Takeaway (Bungkus) Chart
-      const channelsEl = document.getElementById('chart-channels');
-      const channelEntries = Object.entries(channelCounts);
-      if (totalOrders === 0) {
-        channelsEl.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">No channel data for ${displayLabel}.</p>`;
-      } else {
-        channelsEl.innerHTML = channelEntries.map(([chName, count]) => {
-          const pct = totalOrders > 0 ? Math.round((count / totalOrders) * 100) : 0;
-          const barColor = chName === 'Dine-In' ? 'bg-emerald-500' : 'bg-sky-500';
-          return `
-            <div>
-              <div class="flex justify-between text-xs font-bold mb-1">
-                <span class="text-slate-800">${chName}</span>
-                <span class="text-slate-600">${count} orders (${pct}%)</span>
-              </div>
-              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full ${barColor} rounded-full" style="width: ${pct}%"></div>
-              </div>
-            </div>
-          `;
-        }).join('');
+      // Sup vs. Sos Hitam Breakdown
+      const baseCounts = { Sup: 0, 'Sos Hitam': 0 };
+      for (const order of filteredOrders) {
+        const bName = (order.base && order.base.name) || 'Sup';
+        baseCounts[bName] = (baseCounts[bName] || 0) + 1;
       }
+      const basesContainer = document.getElementById('chart-bases');
+      const totalForBase = totalOrders || 1;
+      basesContainer.innerHTML = Object.entries(baseCounts).map(([name, count]) => {
+        const pct = totalOrders > 0 ? Math.round((count / totalForBase) * 100) : 0;
+        const barColor = name === 'Sup' ? 'bg-amber-500' : 'bg-slate-800';
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-bold text-slate-800">${name === 'Sup' ? '🥣 Sup' : '🍯 Sos Hitam'}</span>
+              <span class="font-semibold text-slate-500">${count} orders (${pct}%)</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+              <div class="${barColor} h-2.5 rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Dine-In vs Takeaway Breakdown
+      const channelCounts = { 'Dine-In': 0, 'Takeaway (Bungkus)': 0 };
+      for (const order of filteredOrders) {
+        const ch = order.orderType === 'Takeaway (Bungkus)' ? 'Takeaway (Bungkus)' : 'Dine-In';
+        channelCounts[ch] = (channelCounts[ch] || 0) + 1;
+      }
+      const chContainer = document.getElementById('chart-channels');
+      chContainer.innerHTML = Object.entries(channelCounts).map(([name, count]) => {
+        const pct = totalOrders > 0 ? Math.round((count / totalForBase) * 100) : 0;
+        const barColor = name === 'Dine-In' ? 'bg-emerald-500' : 'bg-sky-500';
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-bold text-slate-800">${name === 'Dine-In' ? '🍽️ Dine-In' : '🛍️ Bungkus'}</span>
+              <span class="font-semibold text-slate-500">${count} orders (${pct}%)</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+              <div class="${barColor} h-2.5 rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
 
       // Sales Ledger Table
       const ledgerBody = document.getElementById('sales-ledger-body');
+      updateSelectedOrdersUI(filteredOrders.length);
       if (filteredOrders.length === 0) {
         ledgerBody.innerHTML = `
           <tr>
-            <td colspan="8" class="py-10 text-center text-xs text-slate-400">
+            <td colspan="9" class="py-10 text-center text-xs text-slate-400">
               No sales recorded on ${displayLabel}.
             </td>
           </tr>
@@ -2114,6 +2220,7 @@
           const profit = order.totalRevenue - order.totalCost;
           const itemCount = order.items.reduce((sum, i) => sum + i.qty, 0);
           const orderDate = order.date || todayStr;
+          const isChecked = state.selectedOrderIds.includes(order.id);
           const statusColor = order.status === 'Completed'
             ? 'bg-emerald-100 text-emerald-800'
             : order.status === 'Ready'
@@ -2121,7 +2228,10 @@
             : 'bg-amber-100 text-amber-800';
 
           return `
-            <tr onclick="openReceiptModal('${order.id}', true)" class="hover:bg-amber-50/60 cursor-pointer transition">
+            <tr onclick="openReceiptModal('${order.id}', true)" class="hover:bg-amber-50/60 cursor-pointer transition ${isChecked ? 'bg-rose-50/60' : ''}">
+              <td class="py-3 px-3 text-center" onclick="event.stopPropagation()">
+                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleOrderSelection('${order.id}', this.checked)" class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
+              </td>
               <td class="py-3 px-4 font-extrabold text-slate-900">#${order.id}</td>
               <td class="py-3 px-4 text-xs text-slate-500">${orderDate} • ${order.timestamp}</td>
               <td class="py-3 px-4 text-xs font-bold text-slate-700">${order.table} <span class="text-[10px] font-semibold text-slate-400">(${order.paymentMethod || 'Cash'})</span></td>
@@ -2135,209 +2245,6 @@
             </tr>
           `;
         }).join('');
-      }
-    }
-
-    let activeReceiptOrderId = null;
-
-    function openReceiptModal(orderId, showInternalProfit = true) {
-      const order = state.orders.find(o => o.id === orderId);
-      if (!order) return;
-
-      activeReceiptOrderId = order.id;
-      document.getElementById('receipt-order-id').textContent = `#${order.id} • ${order.table}`;
-      const profit = order.totalRevenue - order.totalCost;
-      const orderDate = order.date || getTodayStr();
-      const totalItemsCount = order.items.reduce((sum, i) => sum + i.qty, 0);
-
-      document.getElementById('receipt-body').innerHTML = `
-        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-xs space-y-1">
-          <div class="flex justify-between"><span class="text-slate-500">Date &amp; Time:</span><span class="font-bold">${orderDate} • ${order.timestamp}</span></div>
-          <div class="flex justify-between"><span class="text-slate-500">Dining Mode:</span><span class="font-bold">${order.orderType} (${order.table})</span></div>
-          <div class="flex justify-between"><span class="text-slate-500">Payment Method:</span><span class="font-bold text-emerald-700">${order.paymentMethod || 'Cash'} (PAID)</span></div>
-          <div class="flex justify-between"><span class="text-slate-500">Soup / Base:</span><span class="font-bold">${order.base.name} (${formatRM(order.base.price)})</span></div>
-          <div class="flex justify-between"><span class="text-slate-500">Noodles:</span><span class="font-bold">${order.noodle.name} (${formatRM(order.noodle.price)})</span></div>
-        </div>
-
-        <div>
-          <div class="flex justify-between text-[11px] font-bold uppercase text-slate-400 pb-1">
-            <span>Itemized Order (${totalItemsCount} items)</span>
-            <span>Amount</span>
-          </div>
-          <div class="divide-y divide-slate-100 border-t border-b border-slate-200 py-1.5">
-            ${order.items.map(i => `
-              <div class="py-1.5 flex justify-between text-xs">
-                <span>${i.emoji} ${i.name} × <strong>${i.qty}</strong></span>
-                <span class="font-bold">${formatRM(i.price * i.qty)}</span>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-
-        ${order.notes ? `<p class="text-xs bg-amber-50 text-amber-900 p-2.5 rounded-lg border border-amber-200"><strong>Note:</strong> ${order.notes}</p>` : ''}
-
-        <div class="space-y-1 text-xs pt-1">
-          ${showInternalProfit ? `
-            <div class="flex justify-between text-slate-500"><span>Ingredient Cost (COGS):</span><span>${formatRM(order.totalCost)}</span></div>
-            <div class="flex justify-between text-emerald-600 font-bold"><span>Net Gross Profit:</span><span>+${formatRM(profit)}</span></div>
-          ` : ''}
-          <div class="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-dashed border-slate-300">
-            <span>Total Paid:</span>
-            <span class="text-terracotta-600">${formatRM(order.totalRevenue)}</span>
-          </div>
-          <p class="text-center text-[11px] text-slate-400 pt-2">Thank you for dining with Kuali &amp; Kuah!</p>
-        </div>
-      `;
-
-      const modal = document.getElementById('receipt-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function printCurrentReceipt() {
-      const order = state.orders.find(o => o.id === activeReceiptOrderId);
-      if (!order) return;
-
-      const orderDate = order.date || getTodayStr();
-      const printWin = window.open('', '_blank', 'width=380,height=620');
-      if (!printWin) {
-        window.print();
-        return;
-      }
-
-      const itemsHtml = order.items.map(i => `
-        <tr>
-          <td style="padding:4px 0;">${i.name} x${i.qty}</td>
-          <td style="padding:4px 0;text-align:right;">${formatRM(i.price * i.qty)}</td>
-        </tr>
-      `).join('');
-
-      printWin.document.write(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <title>Receipt #${order.id} - Kuali & Kuah</title>
-          <style>
-            body { font-family: 'Courier New', monospace; width: 280px; margin: 0 auto; padding: 14px; color: #111; font-size: 12px; }
-            .center { text-align: center; }
-            .bold { font-weight: bold; }
-            .divider { border-top: 1px dashed #333; margin: 8px 0; }
-            table { width: 100%; border-collapse: collapse; }
-          </style>
-        </head>
-        <body>
-          <div class="center">
-            <div class="bold" style="font-size:16px;">KUALI &amp; KUAH</div>
-            <div>Yong Tau Foo &amp; Dimsum</div>
-            <div style="margin-top:4px;">Receipt #${order.id}</div>
-            <div>${orderDate} ${order.timestamp}</div>
-          </div>
-          <div class="divider"></div>
-          <div>Mode: <span class="bold">${order.orderType} (${order.table})</span></div>
-          <div>Payment: <span class="bold">${order.paymentMethod || 'Cash'} (PAID)</span></div>
-          <div>Base: ${order.base.name} | Noodle: ${order.noodle.name}</div>
-          <div class="divider"></div>
-          <table>
-            ${order.noodle.price > 0 ? `<tr><td>Noodle (${order.noodle.name})</td><td style="text-align:right;">${formatRM(order.noodle.price)}</td></tr>` : ''}
-            ${itemsHtml}
-          </table>
-          ${order.notes ? `<div class="divider"></div><div>Note: ${order.notes}</div>` : ''}
-          <div class="divider"></div>
-          <table>
-            <tr class="bold" style="font-size:14px;">
-              <td>TOTAL PAID</td>
-              <td style="text-align:right;">${formatRM(order.totalRevenue)}</td>
-            </tr>
-          </table>
-          <div class="divider"></div>
-          <div class="center" style="margin-top:10px;">Terima Kasih! Sila Datang Lagi.</div>
-        </body>
-        </html>
-      `);
-      printWin.document.close();
-      printWin.focus();
-      setTimeout(() => {
-        printWin.print();
-      }, 250);
-    }
-
-    function copyCurrentReceiptText() {
-      const order = state.orders.find(o => o.id === activeReceiptOrderId);
-      if (!order) return;
-
-      const orderDate = order.date || getTodayStr();
-      const lines = [
-        `🍲 *KUALI & KUAH*`,
-        `Receipt: #${order.id}`,
-        `Date: ${orderDate} ${order.timestamp}`,
-        `Order: ${order.orderType} (${order.table})`,
-        `Base: ${order.base.name} | Noodle: ${order.noodle.name}`,
-        `------------------------`,
-        ...(order.noodle.price > 0 ? [`• ${order.noodle.name}: ${formatRM(order.noodle.price)}`] : []),
-        ...order.items.map(i => `• ${i.name} x${i.qty}: ${formatRM(i.price * i.qty)}`),
-        `------------------------`,
-        `Payment: ${order.paymentMethod || 'Cash'} (PAID)`,
-        `*TOTAL PAID: ${formatRM(order.totalRevenue)}*`,
-        `Terima kasih!`
-      ];
-
-      const textarea = document.createElement('textarea');
-      textarea.value = lines.join('\n');
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand('copy');
-        showToast('Receipt text copied! Ready to paste in WhatsApp.', 'success');
-      } catch (err) {
-        showToast('Could not copy receipt text.', 'error');
-      }
-      document.body.removeChild(textarea);
-    }
-
-    function closeReceiptModal() {
-      const modal = document.getElementById('receipt-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function promptVoidCurrentOrder() {
-      const order = state.orders.find(o => o.id === activeReceiptOrderId);
-      if (!order) return;
-      showConfirm(
-        `Void & Delete #${order.id}?`,
-        'This will permanently remove this single order from sales and automatically return its pieces back into store inventory.',
-        () => {
-          for (const line of order.items) {
-            const storeItem = state.items.find(i => i.id === line.id);
-            if (storeItem) storeItem.stock += line.qty;
-          }
-          state.orders = state.orders.filter(o => o.id !== order.id);
-          closeReceiptModal();
-          saveState();
-          renderAll();
-          showToast(`Order #${order.id} deleted and stock restored.`, 'info');
-        }
-      );
-    }
-
-    function toggleSelectedDayClosed() {
-      const selectedDate = state.analyticsDate === 'ALL' ? getTodayStr() : state.analyticsDate;
-      if (state.closedDays[selectedDate]) {
-        delete state.closedDays[selectedDate];
-        saveState();
-        renderAnalytics();
-        showToast(`${selectedDate} is now marked OPEN.`, 'success');
-      } else {
-        showConfirm(
-          `Mark ${selectedDate} as Closed?`,
-          'A closed-day banner will appear on this date in Sales & Analytics.',
-          () => {
-            state.closedDays[selectedDate] = 'Rest Day / Closed';
-            saveState();
-            renderAnalytics();
-            showToast(`${selectedDate} marked as Closed.`, 'warning');
-          }
-        );
       }
     }
 
